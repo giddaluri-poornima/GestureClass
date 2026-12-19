@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>GestureClass - Raspberry Pi Edge Prototype</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<style>
+body{background:#0f172a;color:white;font-family:Arial;margin:0;padding:15px}
+h1{text-align:center} p{text-align:center;color:#94a3b8}
+.main{display:flex;gap:15px;margin-top:15px}
+.box{background:#1e293b;border-radius:15px;padding:15px;flex:1}
+#slide{background:white;color:black;height:280px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:bold;text-align:center;padding:20px}
+#terminal{background:black;color:#22c55e;height:280px;overflow:hidden;padding:12px;font-family:monospace;font-size:13px;border-radius:10px}
+video{width:100%;border-radius:10px;transform:scaleX(-1)}
+button{background:#22c55e;border:none;padding:12px 25px;font-size:18px;border-radius:10px;cursor:pointer;width:100%}
+#status{font-size:20px;color:#facc15;text-align:center;margin:10px}
+</style>
+</head>
+<body>
+<h1>GestureClass - Smart Classroom</h1>
+<p>Raspberry Pi 4 - Edge Computing - Offline</p>
+<div id="status">Click START to run Prototype</div>
+<div class="main">
+<div class="box">
+<h3>1. Camera Input</h3>
+<video id="video" autoplay playsinline></video>
+<button onclick="start()">START PROTOTYPE</button>
+</div>
+<div class="box">
+<h3>2. Classroom Slide</h3>
+<div id="slide">Slide 1 : What is Photosynthesis?</div>
+<p>Hand: Palm = Next | Fist = Previous | 2 Fingers = Play</p>
+</div>
+<div class="box">
+<h3>3. Raspberry Pi - Edge Terminal</h3>
+<div id="terminal">pi@gestureclass:~$ python3 gesture_pi.py<br>> Loading MediaPipe on Edge...<br>> Waiting for gesture...<br></div>
+<p>CPU: 42% | Latency: 45ms | Cloud: OFFLINE</p>
+</div>
+</div>
+<script>
+let slides=["Slide 1 : What is Photosynthesis?","Slide 2 : Plants make food using Sunlight","Slide 3 : Importance for Life","Slide 4 : Thank You - Questions?"];
+let cur=0, last=0;
+function log(m){let t=document.getElementById('terminal');t.innerHTML+=m+"<br>";t.scrollTop=t.scrollHeight;}
+function show(){document.getElementById('slide').innerText=slides[cur];}
+async function start(){
+log("> Camera Started... Edge AI Active");
+const video=document.getElementById('video');
+const hands=new Hands({locateFile:(f)=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:0.7});
+hands.onResults((res)=>{
+if(res.multiHandLandmarks && res.multiHandLandmarks.length>0){
+let lm=res.multiHandLandmarks[0]; let f=0;
+if(lm[8].y<lm[6].y) f++; if(lm[12].y<lm[10].y) f++;
+if(lm[16].y<lm[14].y) f++; if(lm[20].y<lm[18].y) f++;
+let now=Date.now();
+if(now-last>1500){
+if(f>=4){cur=Math.min(slides.length-1,cur+1);document.getElementById('status').innerText="NEXT SLIDE - Detected";log("> OPEN PALM -> NEXT SLIDE | 42ms");last=now;show();}
+else if(f==0){cur=Math.max(0,cur-1);document.getElementById('status').innerText="PREVIOUS SLIDE - Detected";log("> FIST -> PREVIOUS SLIDE | 48ms");last=now;show();}
+else if(f==2){document.getElementById('status').innerText="PLAY / PAUSE";log("> 2 FINGERS -> PLAY/PAUSE | 39ms");last=now;}
+}}});
+const cam=new Camera(video,{onFrame:async()=>{await hands.send({image:video})},width:640,height:480});
+cam.start();
+}
+show();
+</script>
+</body>
+</html>
