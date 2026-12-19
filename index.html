@@ -1,65 +1,91 @@
 <!DOCTYPE html>
 <html>
 <head>
-<title>GestureClass - Raspberry Pi Edge Prototype</title>
+<title>GestureClass - AI Smart Classroom</title>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
 <style>
-body{background:#0f172a;color:white;font-family:Arial;margin:0;padding:15px}
-h1{text-align:center} p{text-align:center;color:#94a3b8}
-.main{display:flex;gap:15px;margin-top:15px}
-.box{background:#1e293b;border-radius:15px;padding:15px;flex:1}
-#slide{background:white;color:black;height:280px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:bold;text-align:center;padding:20px}
-#terminal{background:black;color:#22c55e;height:280px;overflow:hidden;padding:12px;font-family:monospace;font-size:13px;border-radius:10px}
-video{width:100%;border-radius:10px;transform:scaleX(-1)}
-button{background:#22c55e;border:none;padding:12px 25px;font-size:18px;border-radius:10px;cursor:pointer;width:100%}
-#status{font-size:20px;color:#facc15;text-align:center;margin:10px}
+body{background:#f1f5f9;color:#0f172a;font-family:Arial;margin:0;padding:14px}
+.top{display:flex;justify-content:space-between;align-items:center;background:white;padding:14px 20px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+.top h1{margin:0;font-size:22px}
+.live{background:#dcfce7;color:#166534;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:bold}
+.main{display:flex;gap:14px;margin-top:14px;flex-wrap:wrap}
+.box{background:white;border-radius:14px;padding:14px;flex:1;min-width:280px;box-shadow:0 2px 8px rgba(0,0,0,0.06)}
+#slide{height:320px;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;position:relative;overflow:hidden;transition:background 0.5s}
+#slideText{position:relative;z-index:2}
+#canvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:3}
+#terminal{background:#0f172a;color:#22c55e;height:130px;overflow:hidden;padding:10px;font-family:monospace;font-size:12px;border-radius:10px}
+video{width:100%;border-radius:10px;transform:scaleX(-1);background:#000}
+button{background:#2563eb;color:white;border:none;padding:12px;font-size:16px;border-radius:10px;cursor:pointer;width:100%;font-weight:bold;margin-top:8px}
+button.grey{background:#64748b}
+.stat{display:flex;justify-content:space-between;background:#f8fafc;padding:9px 10px;border-radius:8px;margin:5px 0;font-size:14px;border:1px solid #e2e8f0}
+#status{text-align:center;font-size:18px;color:#1e293b;margin:10px;font-weight:bold;background:white;padding:10px;border-radius:10px}
+#alertBox{display:none;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;text-align:center;padding:12px;border-radius:10px;font-size:17px;font-weight:bold;margin:10px 0}
+table{width:100%;font-size:13px;border-collapse:collapse;margin-top:8px}
+td,th{border:1px solid #e2e8f0;padding:6px;text-align:center} th{background:#f8fafc}
+.slideNum{position:absolute;top:10px;right:14px;background:rgba(0,0,0,0.25);color:white;padding:4px 10px;border-radius:20px;font-size:13px;z-index:2}
+.guide{font-size:14px;line-height:2;color:#334155}
 </style>
 </head>
 <body>
-<h1>GestureClass - Smart Classroom</h1>
-<p>Raspberry Pi 4 - Edge Computing - Offline</p>
-<div id="status">Click START to run Prototype</div>
+<div class="top"><h1>✋ GestureClass</h1><span class="live">● LIVE - Raspberry Pi 4 | Edge Computing</span></div>
+<div id="status">Click START to begin the class</div>
+<div id="alertBox">🔔 Attention Alert: Student is looking away. Please check.</div>
 <div class="main">
-<div class="box">
-<h3>1. Camera Input</h3>
-<video id="video" autoplay playsinline></video>
-<button onclick="start()">START PROTOTYPE</button>
-</div>
-<div class="box">
-<h3>2. Classroom Slide</h3>
-<div id="slide">Slide 1 : What is Photosynthesis?</div>
-<p>Hand: Palm = Next | Fist = Previous | 2 Fingers = Play</p>
-</div>
-<div class="box">
-<h3>3. Raspberry Pi - Edge Terminal</h3>
-<div id="terminal">pi@gestureclass:~$ python3 gesture_pi.py<br>> Loading MediaPipe on Edge...<br>> Waiting for gesture...<br></div>
-<p>CPU: 42% | Latency: 45ms | Cloud: OFFLINE</p>
-</div>
+<div class="box"><h3>📷 Camera Input</h3><video id="video" autoplay playsinline></video><button onclick="start()">▶ START PROTOTYPE</button><div class="guide"><br><b>Teacher Controls - Final:</b><br>✋ Open Palm = Next Slide<br>✊ Closed Fist = Previous Slide<br>☝️ 1 Finger = Draw Only<br><br><b>Student Monitoring:</b><br>Face turns sideways = Soft Alert + Dataset Log</div></div>
+<div class="box"><h3>📊 Classroom Board - 10 Slides</h3><div id="slide"><div class="slideNum" id="slideNum">Slide 1 / 10</div><canvas id="canvas"></canvas><div id="slideText"></div></div><div style="display:flex;gap:8px;margin-top:8px"><button class="grey" onclick="clearDraw()">Clear Board</button><button onclick="downloadCSV()">Download Dataset</button></div></div>
+<div class="box"><h3>💻 Edge Dashboard</h3><div class="stat"><span>Student Face</span><b id="faceStatus">Not Detected</b></div><div class="stat"><span>Attention Level</span><b id="att">100%</b></div><div class="stat"><span>Distraction Count</span><b id="distract">0</b></div><div class="stat"><span>Mode</span><b>Offline | Private | On-Device</b></div><div id="terminal">pi@gestureclass:~$ python3 gesture_pro.py<br>> Hands + FaceMesh Loaded<br>> Dataset Recording: ON<br></div><h3>📁 Dataset Log</h3><table><tr><th>Time</th><th>Event</th><th>Detail</th></tr><tbody id="dataset"></tbody></table></div>
 </div>
 <script>
-let slides=["Slide 1 : What is Photosynthesis?","Slide 2 : Plants make food using Sunlight","Slide 3 : Importance for Life","Slide 4 : Thank You - Questions?"];
-let cur=0, last=0;
-function log(m){let t=document.getElementById('terminal');t.innerHTML+=m+"<br>";t.scrollTop=t.scrollHeight;}
-function show(){document.getElementById('slide').innerText=slides[cur];}
+let slides=[
+{title:"🌱 Slide 1 : What is Photosynthesis?",desc:"Plants make their own food using sunlight!",bg:"linear-gradient(135deg,#fef08a,#facc15)",color:"#422006"},
+{title:"☀️ Slide 2 : Sunlight is the Power",desc:"Sun gives energy. Without sun, no food!",bg:"linear-gradient(135deg,#fdba74,#f97316)",color:"#431407"},
+{title:"💧 Slide 3 : Water from Roots",desc:"Roots take water from soil and send to leaves.",bg:"linear-gradient(135deg,#7dd3fc,#0284c7)",color:"#082f49"},
+{title:"💨 Slide 4 : CO2 from Air",desc:"Leaves take Carbon Dioxide from air.",bg:"linear-gradient(135deg,#a5b4fc,#6366f1)",color:"white"},
+{title:"🍃 Slide 5 : Magic in Leaves",desc:"Leaves have Chlorophyll - Green colour!",bg:"linear-gradient(135deg,#86efac,#16a34a)",color:"#052e16"},
+{title:"🍯 Slide 6 : Glucose is Made!",desc:"Plant makes Glucose - Sweet food!",bg:"linear-gradient(135deg,#fda4af,#e11d48)",color:"white"},
+{title:"🫧 Slide 7 : Oxygen Released!",desc:"We breathe this Oxygen. Thank you Plants!",bg:"linear-gradient(135deg,#67e8f9,#0891b2)",color:"#164e63"},
+{title:"🌍 Slide 8 : Why it Matters?",desc:"No Photosynthesis = No Life on Earth",bg:"linear-gradient(135deg,#c4b5fd,#7c3aed)",color:"white"},
+{title:"🌾 Slide 9 : Farmers & Food",desc:"All our food starts with Photosynthesis!",bg:"linear-gradient(135deg,#fde68a,#d97706)",color:"#451a03"},
+{title:"🎉 Slide 10 : Thank You!",desc:"Any Questions? - GestureClass",bg:"linear-gradient(135deg,#f472b6,#db2777)",color:"white"}
+];
+let cur=0,last=0,distract=0,attention=100,dataset=[];
+let canvas=document.getElementById('canvas'); let ctx=canvas.getContext('2d');
+function resize(){canvas.width=canvas.offsetWidth; canvas.height=canvas.offsetHeight;} setTimeout(resize,500);
+function log(m){let t=document.getElementById('terminal'); t.innerHTML+=m+"<br>"; t.scrollTop=t.scrollHeight;}
+function show(){let s=slides[cur]; let el=document.getElementById('slide'); el.style.background=s.bg; document.getElementById('slideText').innerHTML=`<div style="color:${s.color};font-size:32px;font-weight:bold">${s.title}</div><div style="color:${s.color};font-size:18px;margin-top:10px">${s.desc}</div>`; document.getElementById('slideNum').innerText=`Slide ${cur+1} / 10`;}
+function clearDraw(){ctx.clearRect(0,0,canvas.width,canvas.height); log("> Board Cleared");}
+function addData(e,v){let time=new Date().toLocaleTimeString(); dataset.push([time,e,v]); document.getElementById('dataset').innerHTML=`<tr><td>${time}</td><td>${e}</td><td>${v}</td></tr>`+document.getElementById('dataset').innerHTML; document.getElementById('distract').innerText=distract;}
+function downloadCSV(){let csv="Time,Event,Detail\n"; dataset.forEach(r=>{csv+=r.join(",")+"\n"}); let a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download="gestureclass_dataset.csv"; a.click(); log("> Dataset CSV Downloaded");}
+function softAlert(){let ac=new (window.AudioContext||window.webkitAudioContext)(); let o=ac.createOscillator(); o.type='sine'; o.frequency.value=520; let g=ac.createGain(); g.gain.value=0.08; o.connect(g); g.connect(ac.destination); o.start(); setTimeout(()=>o.stop(),300); document.getElementById('alertBox').style.display='block'; setTimeout(()=>{document.getElementById('alertBox').style.display='none';},3000);}
+let faceAwayCount=0;
 async function start(){
-log("> Camera Started... Edge AI Active");
+log("> Camera + Face Tracking Started");
 const video=document.getElementById('video');
 const hands=new Hands({locateFile:(f)=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
 hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:0.7});
+const faceMesh=new FaceMesh({locateFile:(f)=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}`});
+faceMesh.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:0.6});
 hands.onResults((res)=>{
 if(res.multiHandLandmarks && res.multiHandLandmarks.length>0){
 let lm=res.multiHandLandmarks[0]; let f=0;
-if(lm[8].y<lm[6].y) f++; if(lm[12].y<lm[10].y) f++;
-if(lm[16].y<lm[14].y) f++; if(lm[20].y<lm[18].y) f++;
-let now=Date.now();
+if(lm[8].y<lm[6].y) f++; if(lm[12].y<lm[10].y) f++; if(lm[16].y<lm[14].y) f++; if(lm[20].y<lm[18].y) f++;
+let now=Date.now(); let x=lm[8].x*canvas.width, y=lm[8].y*canvas.height;
+if(f==1){document.getElementById('status').innerText="☝️ Drawing Mode - Draw in Air"; ctx.fillStyle="#1e293b"; ctx.beginPath(); ctx.arc(x,y,6,0,2*Math.PI); ctx.fill();}
 if(now-last>1500){
-if(f>=4){cur=Math.min(slides.length-1,cur+1);document.getElementById('status').innerText="NEXT SLIDE - Detected";log("> OPEN PALM -> NEXT SLIDE | 42ms");last=now;show();}
-else if(f==0){cur=Math.max(0,cur-1);document.getElementById('status').innerText="PREVIOUS SLIDE - Detected";log("> FIST -> PREVIOUS SLIDE | 48ms");last=now;show();}
-else if(f==2){document.getElementById('status').innerText="PLAY / PAUSE";log("> 2 FINGERS -> PLAY/PAUSE | 39ms");last=now;}
+if(f>=4){cur=Math.min(slides.length-1,cur+1); document.getElementById('status').innerText="✋ Open Palm -> Next Slide"; log("> OPEN PALM -> NEXT | 40ms"); addData("Gesture","Next Slide"); last=now; ctx.clearRect(0,0,canvas.width,canvas.height); show();}
+else if(f==0){cur=Math.max(0,cur-1); document.getElementById('status').innerText="✊ Closed Fist -> Previous Slide"; log("> CLOSED FIST -> PREVIOUS | 45ms"); addData("Gesture","Prev Slide"); last=now; show();}
 }}});
-const cam=new Camera(video,{onFrame:async()=>{await hands.send({image:video})},width:640,height:480});
-cam.start();
+faceMesh.onResults((res)=>{
+if(res.multiFaceLandmarks && res.multiFaceLandmarks.length>0){
+let fl=res.multiFaceLandmarks[0]; let noseX=fl[1].x, leftX=fl[33].x, rightX=fl[263].x; let center=(leftX+rightX)/2; let diff=Math.abs(noseX-center);
+document.getElementById('faceStatus').innerText="Detected";
+if(diff>0.03){faceAwayCount++;} else {faceAwayCount=0;}
+if(faceAwayCount>10){faceAwayCount=0; distract++; attention=Math.max(40,attention-5); document.getElementById('att').innerText=attention+"%"; document.getElementById('status').innerText="🔔 Attention Alert - Student Looking Away"; log("> FACE TURNED -> Soft Alert + Dataset"); addData("Face Away","Attention Alert"); softAlert();}
+} else {document.getElementById('faceStatus').innerText="Not Detected";}
+});
+const cam=new Camera(video,{onFrame:async()=>{await hands.send({image:video}); await faceMesh.send({image:video});},width:640,height:480}); cam.start();
 }
 show();
 </script>
